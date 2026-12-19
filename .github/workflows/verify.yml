@@ -49,14 +49,29 @@ jobs:
         run: |
           python3 scripts/local_config.py
           set -a; source .local/demo.env; set +a
-          KANBAN_PREFLIGHT_USE_ENV=1 bash tests/deployment.sh preflight
+          KANBAN_PREFLIGHT_USE_ENV=1 bash tests/deployment.sh verify-inputs
           docker compose --project-name "$KANBAN_TEST_PROJECT" --env-file .local/demo.env up -d --build --wait --wait-timeout 240
-      - name: Verify browser workflow
-        working-directory: tests
+      - name: Verify database and gateway boundaries
+        run: |
+          set -a; source .local/demo.env; set +a
+          export KANBAN_PREFLIGHT_USE_ENV=1
+          bash tests/deployment.sh verify-database
+          bash tests/deployment.sh verify-topology
+      - name: Verify browser workflow and restart durability
         run: |
           export KANBAN_TEST_OWNER_USERNAME=ci_owner
           export KANBAN_TEST_OWNER_PASSWORD="$(openssl rand -hex 24)"
-          npm test
+          (cd tests && npm test)
+          set -a; source .local/demo.env; set +a
+          export KANBAN_PREFLIGHT_USE_ENV=1
+          export KANBAN_TEST_ENV_FILE="$PWD/.local/demo.env"
+          bash tests/deployment.sh verify-durability
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: board-demo
+          path: tests/test-results/**/board.png
+          if-no-files-found: error
       - name: Stop isolated demo
         if: always()
         run: |

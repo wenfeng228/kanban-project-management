@@ -25,13 +25,13 @@ The React frontend calls the Spring Boot REST API through Nginx. Spring Security
 - Transactional updates and concurrency control
 - Persistent MySQL storage
 
-## Project Structure
+## Source Map
 
-- `backend/src/main/java/com/kanban/api/` — REST endpoints.
-- `backend/src/main/java/com/kanban/domain/` — transactional board operations.
+- [REST endpoints](backend/src/main/java/com/kanban/api/) — request contracts and domain errors.
+- [CardService](backend/src/main/java/com/kanban/domain/CardService.java) and [ListService](backend/src/main/java/com/kanban/domain/ListService.java) — transactional moves, ordered locks and revalidation.
 - `backend/src/main/java/com/kanban/security/` — JWT authentication.
 - `backend/src/main/resources/db/migration/` — Flyway schema.
-- `frontend/src/features/` and `frontend/src/state/` — UI and Redux state.
+- [React features](frontend/src/features/) and [Redux board state](frontend/src/state/boardSlice.ts) — controls, serialized writes and stale-response protection.
 
 ## Quick Start
 
@@ -74,7 +74,7 @@ npm run build
 
 **End-to-End**
 
-Playwright tests are located in `tests/` and require a fresh, isolated test deployment. See `tests/deployment.sh` for deployment verification modes.
+[Playwright](tests/e2e.spec.ts) covers owner setup, login, CRUD, moving cards, mobile overflow and refresh. [Deployment verification](tests/deployment.sh) checks account privileges, network isolation and restart durability on a disposable Compose stack. CI runs both.
 
 ## Scope
 

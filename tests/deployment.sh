@@ -102,7 +102,7 @@ verify_topology() {
     if [[ "${service}" == frontend ]]; then
       [[ "${ports}" == '{"80/tcp":[{"HostIp":"127.0.0.1","HostPort":"3000"}]}' ]] || fail 'frontend port is not loopback-only 3000'
     else
-      [[ "${ports}" == '{}' ]] || fail "${service} publishes a host port"
+      [[ "${ports}" == '{}' || "${ports}" == null ]] || fail "${service} publishes a host port"
     fi
   done
   [[ "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/projects)" == 200 ]] || fail 'SPA fallback failed'
@@ -246,7 +246,7 @@ verify_sql_failure() {
     fail 'SQL failure test requires a fresh volume; existing data was preserved'
   fi
   local temp_dir override container health volume_project attempt state
-  temp_dir=$(mktemp -d /private/tmp/kanban-sql-failure.XXXXXX)
+  temp_dir=$(mktemp -d "${TMPDIR:-/tmp}/kanban-sql-failure.XXXXXX")
   override="${temp_dir}/compose.override.yaml"
   printf "CREATE USER '%s'@'%%';\n" "${DB_RUNTIME_USER}" > "${temp_dir}/00-precreate-runtime.sql"
   cat > "${override}" <<YAML

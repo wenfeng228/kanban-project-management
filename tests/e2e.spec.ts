@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('owner setup through persisted board lifecycle and logout', async ({ page }) => {
+test('owner setup through persisted board lifecycle and logout', async ({ page }, info) => {
   const username = process.env.KANBAN_TEST_OWNER_USERNAME
   const password = process.env.KANBAN_TEST_OWNER_PASSWORD
   if (!username || !password) throw new Error('Disposable browser owner credentials are required')
@@ -39,6 +39,10 @@ test('owner setup through persisted board lifecycle and logout', async ({ page }
   await todo.getByLabel('Destination for First card').selectOption({ label: 'Done' })
   await todo.getByRole('button', { name: 'Move First card to selected list' }).click()
   await expect(done.getByText('First card', { exact: true })).toBeVisible()
+  await page.screenshot({ path: info.outputPath('board.png') })
+  await page.setViewportSize({ width: 390, height: 844 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await page.setViewportSize({ width: 1440, height: 900 })
 
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible()
