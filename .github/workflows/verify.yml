@@ -7,6 +7,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Check English source
+        run: python3 .github/check_english.py
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

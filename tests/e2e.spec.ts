@@ -6,6 +6,8 @@ test('owner setup through persisted board lifecycle and logout', async ({ page }
   if (!username || !password) throw new Error('Disposable browser owner credentials are required')
 
   await page.goto('/')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  await expect(page.locator('body')).not.toContainText(/\p{Script=Han}/u)
   await page.getByRole('button', { name: 'First-time setup' }).click()
   await page.getByLabel('Username').fill(username)
   await page.getByLabel('Password').fill(password)
@@ -39,6 +41,7 @@ test('owner setup through persisted board lifecycle and logout', async ({ page }
   await todo.getByLabel('Destination for First card').selectOption({ label: 'Done' })
   await todo.getByRole('button', { name: 'Move First card to selected list' }).click()
   await expect(done.getByText('First card', { exact: true })).toBeVisible()
+  await expect(page.locator('body')).not.toContainText(/\p{Script=Han}/u)
   await page.screenshot({ path: info.outputPath('board.png') })
   await page.setViewportSize({ width: 390, height: 844 })
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)

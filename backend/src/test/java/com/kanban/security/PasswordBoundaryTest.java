@@ -16,7 +16,7 @@ class PasswordBoundaryTest {
         var users = mock(UserRepository.class);
         var encoder = mock(PasswordEncoder.class);
         var service = new AuthService(users, encoder, mock(JwtService.class));
-        for (String input : new String[]{"x".repeat(73), "汉".repeat(25)}) {
+        for (String input : new String[]{"x".repeat(73), "\u20AC".repeat(25)}) {
             assertEquals(DomainException.Code.VALIDATION_ERROR,
                     assertThrows(DomainException.class,
                             () -> service.initializeOwner("owner", input)).code());
