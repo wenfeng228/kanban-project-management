@@ -1,0 +1,15 @@
+.env
+.local/
+.env.*
+!.env.example
+**/target/
+**/node_modules/
+**/dist/
+**/coverage/
+**/test-results/
+**/playwright-report/
+.DS_Store
+.idea/
+.vscode/
+*.iml
+*.log

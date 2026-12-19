@@ -1,0 +1,67 @@
+import { useEffect, useState } from 'react'
+import { useDispatch, useSelector } from 'react-redux'
+import type { BoardList, Card } from '../../api/contracts'
+import { fetchBoard, mutateBoard } from '../../state/boardSlice'
+import type { AppDispatch, RootState } from '../../state/store'
+import BoardListView from './BoardListView'
+
+export default function BoardWorkspace({ projectId, back }: { projectId: number; back: () => void }) {
+  const dispatch = useDispatch<AppDispatch>()
+  const state = useSelector((root: RootState) => root.board)
+  const board = state.board?.projectId === projectId ? state.board : null
+  const project = useSelector((root: RootState) => root.projects.items.find(item => item.id === projectId))
+  const [name, setName] = useState('')
+  const [notice, setNotice] = useState('')
+  useEffect(() => { void dispatch(fetchBoard(projectId)) }, [dispatch, projectId])
+  async function change(method: string, path: string, body?: unknown) {
+    if (!board) return false
+    setNotice('')
+    try { await dispatch(mutateBoard({ projectId, boardId: board.id, method, path, body })).unwrap(); setNotice('Saved'); return true }
+    catch { return false }
+  }
+  async function createList(event: React.FormEvent) {
+    event.preventDefault()
+    if (!board || !name.trim() || name.trim().length > 120) return
+    if (await change('POST', `/boards/${board.id}/lists`, { name: name.trim() })) setName('')
+  }
+  function reorder(index: number, offset: number) {
+    if (!board || index + offset < 0 || index + offset >= board.lists.length) return
+    const listIds = board.lists.map(list => list.id)
+    ;[listIds[index], listIds[index + offset]] = [listIds[index + offset], listIds[index]]
+    void change('PUT', `/boards/${board.id}/lists/order`, { listIds })
+  }
+  function dropCard(cardId: number, targetList: BoardList, targetPosition?: number) {
+    if (!board) return
+    const source = board.lists.find(list => list.cards.some(card => card.id === cardId))
+    if (!source) return
+    const position = targetPosition ?? (source.id === targetList.id ? Math.max(0, targetList.cards.length - 1) : targetList.cards.length)
+    void change('PUT', `/cards/${cardId}/move`, { targetListId: targetList.id, targetPosition: position })
+  }
+  function moveCard(card: Card, targetListId: number, targetPosition: number) {
+    void change('PUT', `/cards/${card.id}/move`, { targetListId, targetPosition })
+  }
+  return <main>
+    <button className="btn btn-link p-0 text-dark mb-3" onClick={back}>← Projects</button>
+    <div className="d-flex justify-content-between align-items-center gap-3 mb-3">
+      <h2 className="h4 m-0">{project?.name ?? 'Board'}</h2>
+      <button className="btn btn-outline-dark btn-sm" onClick={() => void dispatch(fetchBoard(projectId))} disabled={state.loading}>Refresh</button>
+    </div>
+    {state.error && <p role="alert" className="text-danger">{state.error}</p>}
+    {notice && <p role="status" className="small text-secondary">{notice}</p>}
+    {state.pending > 0 && <p role="status" className="small">Saving…</p>}
+    {state.loading && !board && <p>Loading board…</p>}
+    {board && <>
+      <div className="board-grid mb-4">
+        {board.lists.map((list, index) => <BoardListView key={list.id} list={list} board={board}
+          disabled={state.pending > 0} change={change} moveCard={moveCard} dropCard={dropCard}
+          moveListUp={() => reorder(index, -1)} moveListDown={() => reorder(index, 1)}
+          canMoveUp={index > 0} canMoveDown={index < board.lists.length - 1} />)}
+      </div>
+      <form onSubmit={event => void createList(event)} className="d-flex gap-2 add-list-form">
+        <label className="visually-hidden" htmlFor="new-list">List name</label>
+        <input id="new-list" className="form-control" placeholder="New list name" maxLength={120} value={name} onChange={event => setName(event.target.value)} required />
+        <button className="btn btn-dark text-nowrap" disabled={state.pending > 0}>Add list</button>
+      </form>
+    </>}
+  </main>
+}
