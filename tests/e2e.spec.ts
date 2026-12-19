@@ -41,7 +41,9 @@ test('owner setup through persisted board lifecycle and logout', async ({ page }
   await expect(done.getByText('First card', { exact: true })).toBeVisible()
   await page.screenshot({ path: info.outputPath('board.png') })
   await page.setViewportSize({ width: 390, height: 844 })
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await expect(page.getByRole('region', { name: 'Done list' })).toBeVisible()
+  await page.screenshot({ path: info.outputPath('board-mobile.png'), fullPage: true })
   await page.setViewportSize({ width: 1440, height: 900 })
 
   await page.reload()
