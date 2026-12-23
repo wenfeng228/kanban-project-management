@@ -1,37 +1,6 @@
-# Kanban Project Management
+# Kanban
 
-## Overview
-
-A single-owner Kanban application for organizing projects, lists, and cards. The React frontend calls a Spring Boot API, and changes persist in MySQL across refreshes and service restarts.
-
-## Tech Stack
-
-- **Backend:** Java 21, Spring Boot 3.5, Spring Security, JWT, Spring Data JPA
-- **Frontend:** React, TypeScript, Redux Toolkit, Bootstrap
-- **Database:** MySQL, Hibernate, Flyway
-- **Deployment:** Docker Compose, Nginx
-- **Testing:** JUnit, Testcontainers, Vitest, Playwright
-
-## Architecture
-
-The React frontend calls the Spring Boot REST API through Nginx. Spring Security validates the owner's JWT; transactional services persist projects, lists, and cards in MySQL. Flyway applies the schema during backend startup.
-
-## Key Features
-
-- Secure owner authentication with JWT
-- Project and Kanban board management
-- List and card CRUD operations
-- Card movement and ordering
-- Transactional updates and concurrency control
-- Persistent MySQL storage
-
-## Source Map
-
-- [REST endpoints](backend/src/main/java/com/kanban/api/) — request contracts and domain errors.
-- [CardService](backend/src/main/java/com/kanban/domain/CardService.java) and [ListService](backend/src/main/java/com/kanban/domain/ListService.java) — transactional moves, ordered locks and revalidation.
-- `backend/src/main/java/com/kanban/security/` — JWT authentication.
-- `backend/src/main/resources/db/migration/` — Flyway schema.
-- [React features](frontend/src/features/) and [Redux board state](frontend/src/state/boardSlice.ts) — controls, serialized writes and stale-response protection.
+One owner, one board per project. Open the same board in two tabs, move a card across lists and refresh either tab. MySQL holds the order. The browser serializes writes within a tab and reloads the committed board after a mutation.
 
 ## Quick Start
 
@@ -44,6 +13,53 @@ make up
 Open **http://127.0.0.1:3000**.
 
 Use **First-time setup** to create the single owner account on a fresh database, then sign in. `make up` generates private, ignored credentials in `.local/demo.env` once. Keep that file with the persistent MySQL volume.
+
+## Reading a board
+
+```mermaid
+flowchart LR
+    U[React / Redux] -->|Bearer token| N[Nginx]
+    N -->|/api| S[Spring Security]
+    S --> A[REST controllers]
+    A --> R[ProjectService]
+    A --> W[CardService / ListService]
+    R -->|Owner lookup and fetch join| D[(MySQL)]
+    W -->|Row locks and ordered writes| D
+```
+
+The [read path](backend/src/main/java/com/kanban/domain/ProjectService.java) resolves the board by project and owner. One [left fetch join](backend/src/main/java/com/kanban/persistence/BoardListRepository.java) then loads all lists with their cards, keeping empty lists. Both levels sort by position and break ties by ID. Appending uses a count under the parent lock. Moving returns snapshots from the collections already in memory.
+
+| Lists | Cards | Before | Current |
+| ---: | ---: | ---: | ---: |
+| 3 | 2 | 7 | 2 |
+| 23 | 22 | 27 | 2 |
+
+Prepared statements inside `getBoard`, measured on MySQL 8.4 with Hibernate statistics. The [test](backend/src/test/java/com/kanban/persistence/TransactionConcurrencyIT.java) reads both sizes in separate transactions and asserts a constant budget of at most two. Authentication, HTTP and rendering are outside the measurement. Rows transferred and browser work still grow with the board.
+
+## Moving a card
+
+```mermaid
+sequenceDiagram
+    participant UI as Board
+    participant API as CardService
+    participant DB as InnoDB
+    UI->>API: Move card from B to A, final index 0
+    API->>DB: Check owner and board
+    API->>DB: Lock min(A,B) then max(A,B)
+    API->>DB: Clear entity cache and re-read membership
+    alt Source changed
+        API-->>UI: Conflict, no partial move
+    else Same source
+        API->>DB: Reindex affected lists and commit
+        API-->>UI: Updated lists
+        UI->>API: GET current board
+    end
+```
+
+- [Card moves](backend/src/main/java/com/kanban/domain/CardService.java) use the same lock order in both directions. The target index refers to the list **after** removal. Dense positions simplify reads but can require rewriting a long suffix.
+- [List changes](backend/src/main/java/com/kanban/persistence/BoardListEntity.java) update only dirty columns. Otherwise an older rename can inadvertently restore an obsolete position after a concurrent reorder.
+- [Client recovery](frontend/src/test/board.test.tsx) distinguishes a confirmed write followed by a failed GET from a failed write. The stale view becomes read-only until Refresh succeeds. The browser never automatically repeats the POST. A lost response to the write itself remains ambiguous.
+- [Concurrency tests](backend/src/test/java/com/kanban/persistence/TransactionConcurrencyIT.java) exercise opposing moves, rollback, deletion, and a rename from a stale snapshot. Run `mvn -Dit.test=TransactionConcurrencyIT verify` inside `backend` with Java 21 and Docker.
 
 ## Stop
 
