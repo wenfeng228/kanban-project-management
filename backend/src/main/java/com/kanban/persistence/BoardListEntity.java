@@ -17,8 +17,11 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.DynamicUpdate;
 
 @Entity
+// A rename and a reorder can commit independently without writing each other's columns.
+@DynamicUpdate
 @Table(name = "board_lists")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)

@@ -59,6 +59,7 @@ class TransactionConcurrencyIT {
     @Autowired ListService lists;
     @Autowired CardService cards;
     @Autowired CardRepository cardRepository;
+    @Autowired BoardListRepository listRepository;
     @Autowired UserRepository users;
     @Autowired PlatformTransactionManager transactionManager;
 
@@ -247,6 +248,26 @@ class TransactionConcurrencyIT {
         } finally {
             stats.setStatisticsEnabled(enabled);
         }
+    }
+
+    @Test
+    void renamingFromAnOlderSnapshotDoesNotUndoReordering() {
+        Long owner = ownerId();
+        Long project = projects.createProject(owner, "Concurrent rename").id();
+        var board = projects.getBoard(owner, project);
+        Long first = board.lists().getFirst().id();
+        var reversed = board.lists().reversed().stream().map(ProjectService.ListView::id).toList();
+        var other = new TransactionTemplate(transactionManager);
+        other.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            assertEquals(0, listRepository.findById(first).orElseThrow().getPosition());
+            other.executeWithoutResult(inner -> lists.reorderLists(owner, board.id(), reversed));
+            lists.renameList(owner, first, "Inbox");
+        });
+        var result = projects.getBoard(owner, project);
+        assertEquals(reversed, result.lists().stream().map(ProjectService.ListView::id).toList());
+        assertEquals("Inbox", result.lists().getLast().name());
+        assertContiguous(result);
     }
 
     private Long ownerId() {
