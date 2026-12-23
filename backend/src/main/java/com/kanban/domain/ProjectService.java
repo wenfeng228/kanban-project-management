@@ -90,7 +90,7 @@ public class ProjectService {
 
     @Transactional(readOnly = true)
     public BoardView getBoard(Long ownerId, Long projectId) {
-        ownership.requireProject(ownerId, projectId);
+        ownership.requireSafeId(projectId);
         BoardEntity board = boards.findByProject_IdAndProject_Owner_Id(projectId, ownerId)
                 .orElseThrow(DomainException::notFound);
         return boardView(board);
@@ -98,8 +98,8 @@ public class ProjectService {
 
     public BoardView boardView(BoardEntity board) {
         return new BoardView(board.getId(), board.getProject().getId(),
-                lists.findByBoard_IdOrderByPositionAscIdAsc(board.getId()).stream()
-                        .map(this::listView).toList());
+                lists.findWithCards(board.getId()).stream()
+                        .map(list -> listView(list, list.getCards())).toList());
     }
 
     public ProjectView projectView(ProjectEntity project) {
@@ -107,9 +107,12 @@ public class ProjectService {
     }
 
     public ListView listView(BoardListEntity list) {
+        return listView(list, cards.findByBoardList_IdOrderByPositionAscIdAsc(list.getId()));
+    }
+
+    ListView listView(BoardListEntity list, List<CardEntity> ordered) {
         return new ListView(list.getId(), list.getBoard().getId(), list.getName(), list.getPosition(),
-                cards.findByBoardList_IdOrderByPositionAscIdAsc(list.getId()).stream()
-                        .map(this::cardView).toList());
+                ordered.stream().map(this::cardView).toList());
     }
 
     public CardView cardView(CardEntity card) {

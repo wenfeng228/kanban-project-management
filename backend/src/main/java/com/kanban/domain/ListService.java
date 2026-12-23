@@ -41,9 +41,9 @@ public class ListService {
         String clean = ProjectService.validName(name);
         ownership.requireBoard(ownerId, boardId);
         BoardEntity board = lockOwnedBoard(ownerId, boardId);
-        int position = lists.findByBoard_IdOrderByPositionAscIdAsc(boardId).size();
+        int position = lists.countByBoard_Id(boardId);
         BoardListEntity list = lists.saveAndFlush(new BoardListEntity(board, clean, position));
-        return projects.listView(list);
+        return projects.listView(list, List.of());
     }
 
     @Transactional

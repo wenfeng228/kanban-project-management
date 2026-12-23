@@ -36,7 +36,7 @@ public class CardService {
         validDescription(description);
         ownership.requireList(ownerId, listId);
         BoardListEntity list = lockOwnedList(ownerId, listId);
-        int position = cards.findByBoardList_IdOrderByPositionAscIdAsc(listId).size();
+        int position = cards.countByBoardList_Id(listId);
         CardEntity card = cards.saveAndFlush(new CardEntity(list, clean, description, position));
         return projects.cardView(card);
     }
@@ -127,7 +127,7 @@ public class CardService {
             sourceCards.add(targetPosition, card);
             normalize(sourceCards);
             cards.flush();
-            ProjectService.ListView snapshot = projects.listView(target);
+            ProjectService.ListView snapshot = projects.listView(target, sourceCards);
             return new ProjectService.MoveView(snapshot, snapshot);
         }
         List<CardEntity> destinationCards = new ArrayList<>(
@@ -135,13 +135,14 @@ public class CardService {
         if (targetPosition > destinationCards.size()) {
             throw DomainException.validation("targetPosition", "outside the destination list");
         }
+        BoardListEntity source = card.getBoardList();
         card.setBoardList(target);
         destinationCards.add(targetPosition, card);
         normalize(sourceCards);
         normalize(destinationCards);
         cards.flush();
-        BoardListEntity source = ownership.requireList(ownerId, sourceId);
-        return new ProjectService.MoveView(projects.listView(source), projects.listView(target));
+        return new ProjectService.MoveView(
+                projects.listView(source, sourceCards), projects.listView(target, destinationCards));
     }
 
     private BoardListEntity lockOwnedList(Long ownerId, Long listId) {

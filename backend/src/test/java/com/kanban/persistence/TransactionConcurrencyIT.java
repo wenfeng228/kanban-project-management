@@ -9,6 +9,7 @@ import com.kanban.domain.ListService;
 import com.kanban.domain.ProjectService;
 import com.kanban.security.AuthService;
 import com.kanban.support.DomainException;
+import jakarta.persistence.EntityManagerFactory;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashSet;
@@ -17,6 +18,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -51,6 +53,7 @@ class TransactionConcurrencyIT {
         registry.add("kanban.cors-origin", () -> "http://127.0.0.1:3000");
     }
 
+    @Autowired EntityManagerFactory entityManagerFactory;
     @Autowired AuthService auth;
     @Autowired ProjectService projects;
     @Autowired ListService lists;
@@ -206,6 +209,44 @@ class TransactionConcurrencyIT {
                 assertThrows(DomainException.class, () -> cards.moveCard(owner, second, target, 999)).code());
         assertEquals(before, projects.getBoard(owner, project));
         assertContiguous(projects.getBoard(owner, project));
+    }
+
+    @Test
+    void boardReadHasFixedQueryCostAndKeepsEmptyLists() {
+        Long owner = ownerId();
+        Long project = projects.createProject(owner, "Read budget").id();
+        var initial = projects.getBoard(owner, project);
+        Long first = initial.lists().getFirst().id();
+        cards.createCard(owner, first, "A", null);
+        cards.createCard(owner, first, "B", null);
+        var small = readCost(owner, project);
+        for (int i = 0; i < 20; i++) {
+            var list = lists.createList(owner, initial.id(), "Lane " + i);
+            cards.createCard(owner, list.id(), "Task " + i, null);
+        }
+        var large = readCost(owner, project);
+        assertEquals(small, large, "Adding lists must not add SQL statements");
+        assertTrue(large <= 2, "Expected at most two statements, got " + large);
+        var board = projects.getBoard(owner, project);
+        assertContiguous(board);
+        assertEquals(23, board.lists().size());
+        assertEquals(List.of("A", "B"), board.lists().getFirst().cards().stream()
+                .map(ProjectService.CardView::title).toList());
+        assertTrue(board.lists().get(1).cards().isEmpty());
+        assertEquals("Task 19", board.lists().getLast().cards().getFirst().title());
+    }
+
+    private long readCost(Long owner, Long project) {
+        var stats = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        boolean enabled = stats.isStatisticsEnabled();
+        stats.setStatisticsEnabled(true);
+        try {
+            long before = stats.getPrepareStatementCount();
+            projects.getBoard(owner, project);
+            return stats.getPrepareStatementCount() - before;
+        } finally {
+            stats.setStatisticsEnabled(enabled);
+        }
     }
 
     private Long ownerId() {
