@@ -123,3 +123,19 @@ test('a previous board mutation failure does not pollute the next board', async 
   expect(store.getState().board.pending).toBe(0)
   expect(store.getState().board.error).toBeNull()
 })
+
+test.each(['write', 'refresh'])('queued changes stop after an uncertain %s', async (failure) => {
+  store.dispatch(initializeSession.fulfilled({ token: 'token', projects: [] }, 'init', undefined))
+  const calls: string[] = []
+  vi.stubGlobal('fetch', vi.fn(async (_url: string, options: RequestInit) => {
+    calls.push(options.method!)
+    if (failure === 'refresh' && options.method === 'POST') return Response.json({}, {status:201})
+    throw new Error('connection closed')
+  }))
+  const save = (name: string) => store.dispatch(mutateBoard({
+    projectId: 1, boardId: 2, method: 'POST', path: '/boards/2/lists', body: { name },
+  }))
+  await Promise.all([save('One'), save('Two')])
+  expect(calls).toEqual(failure === 'write' ? ['POST'] : ['POST', 'GET'])
+  expect(store.getState().board.stale).toBe(failure === 'write' ? 'unknown' : 'saved')
+})

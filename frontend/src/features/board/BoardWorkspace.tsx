@@ -13,7 +13,7 @@ export default function BoardWorkspace({ projectId, back }: { projectId: number;
   const project = useSelector((root: RootState) =>
     root.projects.items.find((item) => item.id === projectId),
   )
-  const readOnly = state.stale || state.pending > 0
+  const readOnly = state.stale !== null || state.pending > 0
   const [query, setQuery] = useState('')
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
@@ -103,7 +103,9 @@ export default function BoardWorkspace({ projectId, back }: { projectId: number;
       )}
       {state.stale && (
         <p role="alert" className="text-danger">
-          Saved, but this board is out of date. Refresh to continue editing.
+          {state.stale === 'saved'
+            ? 'Saved, but this board is out of date. Refresh to continue editing.'
+            : 'Could not confirm the change. Refresh and check the board before submitting again.'}
         </p>
       )}
       {!state.stale && state.error && (

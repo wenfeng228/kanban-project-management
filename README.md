@@ -75,7 +75,7 @@ sequenceDiagram
 
 - [Card moves](backend/src/main/java/com/kanban/domain/CardService.java) use the same lock order in both directions. The target index refers to the list **after** removal. Dense positions simplify reads but can require rewriting a long suffix.
 - [List changes](backend/src/main/java/com/kanban/persistence/BoardListEntity.java) update only dirty columns. Otherwise an older rename can inadvertently restore an obsolete position after a concurrent reorder.
-- [Client recovery](frontend/src/test/board.test.tsx) distinguishes a confirmed write followed by a failed GET from a failed write. The stale view becomes read-only until Refresh succeeds. The browser never automatically repeats the POST. A lost response to the write itself remains ambiguous.
+- [Client recovery](frontend/src/test/board.test.tsx) keeps an unconfirmed draft when the write response is lost. A confirmed write followed by a failed GET clears the draft. Both outcomes stop queued writes and require a successful refresh. Check the committed state before resubmitting. There is no server-side deduplication of new POST requests. The [browser test](tests/e2e.spec.ts) lets the server commit the card and drops its 201 response.
 - [Concurrency tests](backend/src/test/java/com/kanban/persistence/TransactionConcurrencyIT.java) exercise the last-slot race, reordering at capacity, opposing moves, rollback, deletion, and a rename from a stale snapshot. Run `mvn -Dit.test=TransactionConcurrencyIT verify` inside `backend` with Java 21 and Docker.
 
 ## Stop

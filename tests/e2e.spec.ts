@@ -36,8 +36,22 @@ test('owner setup through persisted board lifecycle and logout', async ({ page }
   await expect(todo.getByText('First card', { exact: true })).toBeVisible()
   await todo.getByRole('button', { name: 'New card' }).click()
   await todo.getByPlaceholder('Card title').fill('Second card')
+  // Commit at the server, then drop the response before the client sees it.
+  await page.route(
+    '**/api/lists/*/cards',
+    async (route) => {
+      const response = await route.fetch()
+      expect(response.status()).toBe(201)
+      await route.abort('connectionreset')
+    },
+    { times: 1 },
+  )
   await todo.getByRole('button', { name: 'Add card' }).click()
-  await expect(todo.getByText('Second card', { exact: true })).toBeVisible()
+  await expect(page.getByRole('alert')).toContainText('Could not confirm')
+  await expect(todo.getByRole('button', { name: 'Add card' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Refresh' }).click()
+  await expect(todo.getByText('Second card', { exact: true })).toHaveCount(1)
+  await todo.getByRole('button', { name: 'Cancel' }).click()
   await done.getByRole('button', { name: 'Settings for Done' }).click()
   await done.getByText('WIP limit').click()
   await done.getByLabel('Max cards').fill('1')

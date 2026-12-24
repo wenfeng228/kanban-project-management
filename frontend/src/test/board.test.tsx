@@ -112,3 +112,34 @@ test('a committed add survives a failed refresh without repeating the POST', asy
   expect(screen.queryByRole('alert')).toBeNull()
   expect(requests).toEqual(['GET', 'POST', 'GET', 'GET'])
 })
+
+test('a lost write response keeps the draft and requires a fresh read', async () => {
+  const requests: string[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, options: RequestInit) => {
+      requests.push(options.method!)
+      if (options.method === 'POST') return new Response(null, { status: 502 })
+      if (requests.length === 3) throw new Error('offline')
+      return Response.json(board)
+    }),
+  )
+  const user = userEvent.setup()
+  render(
+    <Provider store={store}>
+      <BoardWorkspace projectId={1} back={() => undefined} />
+    </Provider>,
+  )
+  const name = await screen.findByLabelText('List name')
+  await user.type(name, 'Review')
+  const add = screen.getByRole('button', { name: 'Add list' })
+  await user.click(add)
+  expect(await screen.findByRole('alert')).toHaveTextContent(/could not confirm/i)
+  const refresh = screen.getByRole('button', { name: 'Refresh' })
+  await user.click(refresh)
+  expect(add).toBeDisabled()
+  await user.click(refresh)
+  await waitFor(() => expect(add).toBeEnabled())
+  expect(name).toHaveValue('Review')
+  expect(requests).toEqual(['GET', 'POST', 'GET', 'GET'])
+})
