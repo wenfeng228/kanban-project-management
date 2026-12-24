@@ -10,6 +10,7 @@ public final class DomainException extends RuntimeException {
         NOT_FOUND,
         SETUP_COMPLETE,
         CROSS_BOARD_MOVE,
+        WIP_LIMIT,
         CONFLICT,
         SERVICE_UNAVAILABLE
     }
@@ -37,6 +38,11 @@ public final class DomainException extends RuntimeException {
 
     public static DomainException notFound() {
         return new DomainException(Code.NOT_FOUND, "Resource not found", Map.of());
+    }
+
+    public static DomainException capacity(int limit, int count) {
+        return new DomainException(Code.WIP_LIMIT, "List capacity exceeded. Move work out or raise the limit.",
+                Map.of("limit", Integer.toString(limit), "count", Integer.toString(count)));
     }
 
     public static DomainException conflict() {

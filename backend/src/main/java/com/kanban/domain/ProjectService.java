@@ -21,9 +21,9 @@ public class ProjectService {
     public record ProjectView(Long id, String name, Instant createdAt, Instant updatedAt) {
     }
     public record CardView(Long id, Long listId, String title, String description,
-                           int position, Instant createdAt, Instant updatedAt) {
+                           int position, Instant enteredAt, Instant createdAt, Instant updatedAt) {
     }
-    public record ListView(Long id, Long boardId, String name, int position, List<CardView> cards) {
+    public record ListView(Long id, Long boardId, String name, int position, Integer wipLimit, List<CardView> cards) {
     }
     public record BoardView(Long id, Long projectId, List<ListView> lists) {
     }
@@ -111,13 +111,13 @@ public class ProjectService {
     }
 
     ListView listView(BoardListEntity list, List<CardEntity> ordered) {
-        return new ListView(list.getId(), list.getBoard().getId(), list.getName(), list.getPosition(),
+        return new ListView(list.getId(), list.getBoard().getId(), list.getName(), list.getPosition(), list.getWipLimit(),
                 ordered.stream().map(this::cardView).toList());
     }
 
     public CardView cardView(CardEntity card) {
         return new CardView(card.getId(), card.getBoardList().getId(), card.getTitle(), card.getDescription(),
-                card.getPosition(), card.getCreatedAt(), card.getUpdatedAt());
+                card.getPosition(), card.getEnteredAt(), card.getCreatedAt(), card.getUpdatedAt());
     }
 
     public static String validName(String name) {

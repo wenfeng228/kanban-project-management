@@ -42,6 +42,10 @@ public class BoardListEntity {
     @Column(nullable = false)
     private int position;
 
+    @Setter
+    @Column(name = "wip_limit")
+    private Integer wipLimit;
+
     @OneToMany(mappedBy = "boardList")
     @OrderBy("position ASC, id ASC")
     private List<CardEntity> cards = new ArrayList<>();

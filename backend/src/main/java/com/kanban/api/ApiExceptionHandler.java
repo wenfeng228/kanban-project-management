@@ -30,7 +30,7 @@ public class ApiExceptionHandler {
             case VALIDATION_ERROR -> HttpStatus.BAD_REQUEST;
             case UNAUTHENTICATED, INVALID_CREDENTIALS -> HttpStatus.UNAUTHORIZED;
             case NOT_FOUND -> HttpStatus.NOT_FOUND;
-            case SETUP_COMPLETE, CROSS_BOARD_MOVE, CONFLICT -> HttpStatus.CONFLICT;
+            case SETUP_COMPLETE, CROSS_BOARD_MOVE, WIP_LIMIT, CONFLICT -> HttpStatus.CONFLICT;
             case SERVICE_UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
         };
         return error(status, exception.code().name(), exception.getMessage(), exception.details());

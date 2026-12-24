@@ -39,6 +39,17 @@ public class ListController {
         return mapper.toBoardList(lists.renameList(owner.ownerId(), id, request.name()));
     }
 
+    @PutMapping(value = "/api/lists/{id}/limit", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ApiDtos.BoardList limit(@AuthenticationPrincipal OwnerPrincipal owner, @PathVariable Long id,
+                                   @Valid @RequestBody ApiDtos.LimitRequest request) {
+        return mapper.toBoardList(lists.changeLimit(owner.ownerId(), id, request.limit()));
+    }
+
+    @DeleteMapping("/api/lists/{id}/limit")
+    public ApiDtos.BoardList removeLimit(@AuthenticationPrincipal OwnerPrincipal owner, @PathVariable Long id) {
+        return mapper.toBoardList(lists.changeLimit(owner.ownerId(), id, null));
+    }
+
     @DeleteMapping("/api/lists/{id}")
     public ResponseEntity<Void> delete(@AuthenticationPrincipal OwnerPrincipal owner, @PathVariable Long id) {
         lists.deleteList(owner.ownerId(), id);

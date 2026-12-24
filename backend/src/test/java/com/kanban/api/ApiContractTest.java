@@ -134,6 +134,16 @@ class ApiContractTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"title\":\"Task\",\"description\":\"Details\"}"), token, 201);
         long cardId = card.get("id").asLong();
+        assertTrue(card.get("enteredAt").isTextual());
+        String limitUrl = "/api/lists/{id}/limit";
+        assertEquals(1, body(put(limitUrl, firstList).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"limit\":1}"), token, 200).get("wipLimit").asInt());
+        assertEquals("WIP_LIMIT", body(post("/api/lists/{id}/cards", firstList)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"Overflow\"}"), token, 409)
+                .at("/error/code").asText());
+        assertEquals("VALIDATION_ERROR", body(put(limitUrl, firstList).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"limit\":0}"), token, 400).at("/error/code").asText());
+        assertTrue(body(delete(limitUrl, firstList), token, 200).get("wipLimit").isNull());
         assertEquals("Task", body(get("/api/cards/{id}", cardId), token, 200).get("title").asText());
         JsonNode patched = body(patch("/api/cards/{id}", cardId)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"description\":null}"), token, 200);

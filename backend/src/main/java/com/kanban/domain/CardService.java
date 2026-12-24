@@ -34,9 +34,10 @@ public class CardService {
     public ProjectService.CardView createCard(Long ownerId, Long listId, String title, String description) {
         String clean = validTitle(title);
         validDescription(description);
-        ownership.requireList(ownerId, listId);
+        ownership.requireSafeId(listId);
         BoardListEntity list = lockOwnedList(ownerId, listId);
         int position = cards.countByBoardList_Id(listId);
+        requireSpace(list, position);
         CardEntity card = cards.saveAndFlush(new CardEntity(list, clean, description, position));
         return projects.cardView(card);
     }
@@ -136,13 +137,22 @@ public class CardService {
             throw DomainException.validation("targetPosition", "outside the destination list");
         }
         BoardListEntity source = card.getBoardList();
-        card.setBoardList(target);
+        requireSpace(target, destinationCards.size());
+        card.moveTo(target);
         destinationCards.add(targetPosition, card);
         normalize(sourceCards);
         normalize(destinationCards);
         cards.flush();
         return new ProjectService.MoveView(
                 projects.listView(source, sourceCards), projects.listView(target, destinationCards));
+    }
+
+    // Evaluate admission only after acquiring the destination row lock.
+    private static void requireSpace(BoardListEntity list, int count) {
+        Integer limit = list.getWipLimit();
+        if (limit != null && count >= limit) {
+            throw DomainException.capacity(limit, count);
+        }
     }
 
     private BoardListEntity lockOwnedList(Long ownerId, Long listId) {

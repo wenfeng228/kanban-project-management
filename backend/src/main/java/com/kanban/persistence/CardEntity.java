@@ -26,7 +26,6 @@ public class CardEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Setter
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "list_id", nullable = false)
     private BoardListEntity boardList;
@@ -43,6 +42,9 @@ public class CardEntity {
     @Column(nullable = false)
     private int position;
 
+    @Column(name = "entered_at")
+    private Instant enteredAt;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -56,10 +58,15 @@ public class CardEntity {
         this.position = position;
     }
 
+    public void moveTo(BoardListEntity destination) {
+        boardList = destination;
+        enteredAt = Instant.now();
+    }
+
     @PrePersist
     void onCreate() {
         createdAt = Instant.now();
-        updatedAt = createdAt;
+        updatedAt = enteredAt = createdAt;
     }
 
     @PreUpdate

@@ -46,6 +46,24 @@ public class ListService {
         return projects.listView(list, List.of());
     }
 
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public ProjectService.ListView changeLimit(Long ownerId, Long listId, Integer limit) {
+        if (limit != null && (limit < 1 || limit > 9999)) {
+            throw DomainException.validation("limit", "must be between 1 and 9999");
+        }
+        ownership.requireSafeId(listId);
+        BoardListEntity list = lists.lockById(listId).orElseThrow(DomainException::notFound);
+        if (!list.getBoard().getProject().getOwner().getId().equals(ownerId)) {
+            throw DomainException.notFound();
+        }
+        var current = cards.findByBoardList_IdOrderByPositionAscIdAsc(listId);
+        if (limit != null && current.size() > limit) {
+            throw DomainException.capacity(limit, current.size());
+        }
+        list.setWipLimit(limit);
+        return projects.listView(list, current);
+    }
+
     @Transactional
     public ProjectService.ListView renameList(Long ownerId, Long listId, String name) {
         String clean = ProjectService.validName(name);

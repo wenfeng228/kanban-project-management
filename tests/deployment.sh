@@ -191,7 +191,7 @@ verify_durability() {
   trap - EXIT
   [[ "$(curl -sS -o /dev/null -w '%{http_code}' "${auth_header[@]}" "${base}/cards/${card_id}")" == 200 ]] || fail 'card did not persist across Compose restart'
   count=$(docker exec "${KANBAN_TEST_PROJECT}-database-1" bash -lc 'MYSQL_PWD="$MYSQL_PASSWORD" mysql --protocol=tcp -h 127.0.0.1 -u "$MYSQL_USER" "$DB_NAME" -N -e "SELECT COUNT(*) FROM flyway_schema_history WHERE success=1"')
-  [[ "${count}" == 1 ]] || fail 'Flyway migration history changed across restart'
+  [[ "${count}" == 2 ]] || fail 'Flyway migration history changed across restart'
   [[ "$(curl -sS -o /dev/null -w '%{http_code}' "${auth_header[@]}" -X DELETE "${base}/projects/${project_id}")" == 204 ]] || fail 'durability test cleanup failed'
   echo 'Database outage recovery, card persistence, and Flyway restart passed'
 }

@@ -54,6 +54,8 @@ public final class ApiDtos {
     public record ListOrderRequest(@NotNull List<Long> listIds) {
     }
 
+    public record LimitRequest(@NotNull Integer limit) {}
+
     public record MoveRequest(@NotNull Long targetListId, @NotNull Integer targetPosition) {
     }
 
@@ -68,12 +70,12 @@ public final class ApiDtos {
         public Project { requireWireId(id); }
     }
 
-    public record Card(Long id, Long listId, String title, String description, int position,
+    public record Card(Long id, Long listId, String title, String description, int position, Instant enteredAt,
                        Instant createdAt, Instant updatedAt) {
         public Card { requireWireId(id); requireWireId(listId); }
     }
 
-    public record BoardList(Long id, Long boardId, String name, int position, List<Card> cards) {
+    public record BoardList(Long id, Long boardId, String name, int position, Integer wipLimit, List<Card> cards) {
         public BoardList { requireWireId(id); requireWireId(boardId); }
     }
 

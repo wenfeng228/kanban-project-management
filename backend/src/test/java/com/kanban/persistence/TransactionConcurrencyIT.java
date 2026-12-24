@@ -270,6 +270,62 @@ class TransactionConcurrencyIT {
         assertContiguous(result);
     }
 
+    @Test
+    void independentWritersCannotClaimTheSameLastSlot() throws Exception {
+        Long owner = ownerId();
+        Long project = projects.createProject(owner, "Capacity").id();
+        var lanes = projects.getBoard(owner, project).lists();
+        Long left = lanes.get(0).id();
+        Long right = lanes.get(1).id();
+        Long review = lanes.get(2).id();
+        Long a = cards.createCard(owner, left, "A", null).id();
+        Long b = cards.createCard(owner, right, "B", null).id();
+        lists.changeLimit(owner, review, 1);
+        var start = new java.util.concurrent.CyclicBarrier(2);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            List<Future<Boolean>> results = new ArrayList<>();
+            for (long id : List.of(a, b)) {
+                results.add(pool.submit(() -> {
+                    start.await(5, TimeUnit.SECONDS);
+                    try {
+                        cards.moveCard(owner, id, review, 0);
+                        return true;
+                    } catch (DomainException error) {
+                        assertEquals(DomainException.Code.WIP_LIMIT, error.code());
+                        return false;
+                    }
+                }));
+            }
+            int accepted = 0;
+            for (var result : results) {
+                if (result.get(10, TimeUnit.SECONDS)) accepted++;
+            }
+            assertEquals(1, accepted);
+        }
+        var board = projects.getBoard(owner, project);
+        assertContiguous(board);
+        assertEquals(2, board.lists().stream().mapToInt(lane -> lane.cards().size()).sum());
+        assertEquals(1, board.lists().getLast().cards().size());
+    }
+
+    @Test
+    void orderingWithinAFullListDoesNotResetAgeOrConsumeCapacity() {
+        Long owner = ownerId();
+        Long project = projects.createProject(owner, "Aging").id();
+        Long list = projects.getBoard(owner, project).lists().getFirst().id();
+        Long id = cards.createCard(owner, list, "Review", null).id();
+        cards.createCard(owner, list, "Release", null);
+        lists.changeLimit(owner, list, 2);
+        var entered = cards.getCard(owner, id).enteredAt();
+        cards.moveCard(owner, id, list, 1);
+        assertEquals(entered, cards.getCard(owner, id).enteredAt());
+        assertEquals(DomainException.Code.WIP_LIMIT,
+                assertThrows(DomainException.class, () -> lists.changeLimit(owner, list, 1)).code());
+        assertEquals(2, projects.getBoard(owner, project).lists().getFirst().wipLimit());
+        lists.changeLimit(owner, list, null);
+        assertEquals(2, cards.createCard(owner, list, "Next", null).position());
+    }
+
     private Long ownerId() {
         return users.findByUsername("owner").map(UserEntity::getId)
                 .orElseGet(() -> auth.initializeOwner("owner", "strong-password").getId());
