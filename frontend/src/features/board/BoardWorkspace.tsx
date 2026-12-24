@@ -65,6 +65,8 @@ export default function BoardWorkspace({ projectId, back }: { projectId: number;
   function moveCard(card: Card, targetListId: number, targetPosition: number) {
     void change('PUT', `/cards/${card.id}/move`, { targetListId, targetPosition })
   }
+  const count = board?.lists.reduce((sum, list) => sum + list.cards.length, 0) ?? 0
+  const atLimit = board?.lists.filter(full).length ?? 0
   return (
     <main>
       <button className="btn btn-link p-0 text-dark mb-3" onClick={back}>
@@ -90,9 +92,12 @@ export default function BoardWorkspace({ projectId, back }: { projectId: number;
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
+          <span role="status" className="ms-auto">
+            {!state.error && (state.pending > 0 ? 'Saving…' : notice)}
+          </span>
           <span>
-            {board.lists.reduce((sum, l) => sum + l.cards.length, 0)} cards ·{' '}
-            {board.lists.filter(full).length} lists at capacity
+            {count} {count === 1 ? 'card' : 'cards'} · {atLimit} {atLimit === 1 ? 'list' : 'lists'} at
+            capacity
           </span>
         </div>
       )}
@@ -104,16 +109,6 @@ export default function BoardWorkspace({ projectId, back }: { projectId: number;
       {!state.stale && state.error && (
         <p role="alert" className="text-danger">
           {state.error}
-        </p>
-      )}
-      {notice && !state.error && (
-        <p role="status" className="small text-secondary">
-          {notice}
-        </p>
-      )}
-      {state.pending > 0 && (
-        <p role="status" className="small">
-          Saving…
         </p>
       )}
       {state.loading && !board && <p>Loading board…</p>}

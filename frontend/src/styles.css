@@ -15,6 +15,7 @@ body {
 }
 .app-shell {
   max-width: 1440px;
+  padding-inline: clamp(1rem, 4vw, 4rem);
 }
 .app-shell header {
   padding-bottom: 1.25rem;
@@ -58,8 +59,6 @@ body {
 .board-list {
   min-width: 0;
   min-height: 240px;
-  background: #e9edef;
-  border-color: var(--line) !important;
 }
 .board-list h3,
 main h2 {
@@ -71,7 +70,6 @@ main h2 {
 }
 .card-tile {
   background: var(--surface);
-  border-color: var(--line) !important;
   overflow-wrap: anywhere;
 }
 .destination-select {
@@ -95,9 +93,7 @@ main h2 {
     flex-wrap: wrap;
   }
 }
-.app-shell {
-  padding-inline: clamp(1rem, 4vw, 4rem);
-}
+
 .app-shell header {
   display: flex;
   align-items: center;
@@ -178,6 +174,9 @@ main h2 {
 .lane-settings {
   margin: 8px 0 12px;
   border-bottom: 1px solid #c3cdd0;
+}
+.lane-title:has(+ .d-grid) {
+  margin-bottom: 33px;
 }
 .board-list progress {
   display: block;
