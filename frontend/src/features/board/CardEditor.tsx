@@ -3,12 +3,13 @@ import type { Card } from '../../api/contracts'
 
 interface Props {
   card?: Card
+  expanded?: boolean
   listId: number
   disabled: boolean
   change: (method: string, path: string, body?: unknown) => Promise<boolean>
 }
 
-export default function CardEditor({ card, listId, disabled, change }: Props) {
+export default function CardEditor({ card, listId, disabled, change, expanded }: Props) {
   const [editing, setEditing] = useState(false)
   const [title, setTitle] = useState(card?.title ?? '')
   const [description, setDescription] = useState(card?.description ?? '')
@@ -32,31 +33,41 @@ export default function CardEditor({ card, listId, disabled, change }: Props) {
       }
     }
   }
-  if (card && !editing)
+  if (!card && !editing)
+    return (
+      <button disabled={disabled} className="add-card" onClick={() => setEditing(true)}>
+        + New card
+      </button>
+    )
+  if (card && (!editing || !expanded))
     return (
       <div>
         <div className="fw-semibold">{card.title}</div>
         {card.description && <p className="small text-secondary mb-1">{card.description}</p>}
-        <div className="d-flex gap-2 mt-2">
-          <button
-            disabled={disabled}
-            className="btn btn-link btn-sm p-0 text-dark"
-            onClick={() => {
-              setTitle(card.title)
-              setDescription(card.description ?? '')
-              setEditing(true)
-            }}
-          >
-            Edit
-          </button>
-          <button
-            className="btn btn-link btn-sm p-0 text-danger"
-            disabled={disabled}
-            onClick={() => void change('DELETE', `/cards/${card.id}`)}
-          >
-            Delete card
-          </button>
-        </div>
+        {expanded && (
+          <div className="d-flex gap-2 mt-2">
+            <button
+              disabled={disabled}
+              className="btn btn-link btn-sm p-0 text-dark"
+              onClick={() => {
+                setTitle(card.title)
+                setDescription(card.description ?? '')
+                setEditing(true)
+              }}
+            >
+              Edit
+            </button>
+            <button
+              className="btn btn-link btn-sm p-0 text-danger"
+              disabled={disabled}
+              onClick={() => {
+                if (window.confirm('Delete this card?')) void change('DELETE', `/cards/${card.id}`)
+              }}
+            >
+              Delete card
+            </button>
+          </div>
+        )}
       </div>
     )
   return (
@@ -65,6 +76,7 @@ export default function CardEditor({ card, listId, disabled, change }: Props) {
         Card title
       </label>
       <input
+        autoFocus
         disabled={disabled}
         id={`card-title-${card?.id ?? `new-${listId}`}`}
         className="form-control form-control-sm"
@@ -91,11 +103,9 @@ export default function CardEditor({ card, listId, disabled, change }: Props) {
         <button className="btn btn-dark btn-sm" disabled={disabled}>
           {card ? 'Save card' : 'Add card'}
         </button>
-        {card && (
-          <button type="button" className="btn btn-light btn-sm" onClick={() => setEditing(false)}>
-            Cancel
-          </button>
-        )}
+        <button type="button" className="btn btn-light btn-sm" onClick={() => setEditing(false)}>
+          Cancel
+        </button>
       </div>
     </form>
   )

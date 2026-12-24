@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from 'react-redux'
 import type { BoardList, Card } from '../../api/contracts'
 import { fetchBoard, mutateBoard } from '../../state/boardSlice'
 import type { AppDispatch, RootState } from '../../state/store'
+import { full } from './capacity'
 import BoardListView from './BoardListView'
 
 export default function BoardWorkspace({ projectId, back }: { projectId: number; back: () => void }) {
@@ -13,6 +14,12 @@ export default function BoardWorkspace({ projectId, back }: { projectId: number;
     root.projects.items.find((item) => item.id === projectId),
   )
   const readOnly = state.stale || state.pending > 0
+  const [query, setQuery] = useState('')
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60000)
+    return () => clearInterval(timer)
+  }, [])
   const [name, setName] = useState('')
   const [notice, setNotice] = useState('')
   useEffect(() => {
@@ -46,6 +53,10 @@ export default function BoardWorkspace({ projectId, back }: { projectId: number;
     if (!board) return
     const source = board.lists.find((list) => list.cards.some((card) => card.id === cardId))
     if (!source) return
+    if (source.id !== targetList.id && full(targetList)) {
+      setNotice(targetList.name + ' is at capacity.')
+      return
+    }
     const position =
       targetPosition ??
       (source.id === targetList.id ? Math.max(0, targetList.cards.length - 1) : targetList.cards.length)
@@ -69,6 +80,22 @@ export default function BoardWorkspace({ projectId, back }: { projectId: number;
           Refresh
         </button>
       </div>
+      {board && (
+        <div className="board-tools">
+          <input
+            type="search"
+            className="form-control form-control-sm"
+            aria-label="Filter cards"
+            placeholder="Filter by title, notes or #ID"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <span>
+            {board.lists.reduce((sum, l) => sum + l.cards.length, 0)} cards ·{' '}
+            {board.lists.filter(full).length} lists at capacity
+          </span>
+        </div>
+      )}
       {state.stale && (
         <p role="alert" className="text-danger">
           Saved, but this board is out of date. Refresh to continue editing.
@@ -79,7 +106,7 @@ export default function BoardWorkspace({ projectId, back }: { projectId: number;
           {state.error}
         </p>
       )}
-      {notice && (
+      {notice && !state.error && (
         <p role="status" className="small text-secondary">
           {notice}
         </p>
@@ -97,6 +124,8 @@ export default function BoardWorkspace({ projectId, back }: { projectId: number;
               <BoardListView
                 key={list.id}
                 list={list}
+                now={now}
+                query={query.trim().toLowerCase()}
                 board={board}
                 disabled={readOnly}
                 change={change}

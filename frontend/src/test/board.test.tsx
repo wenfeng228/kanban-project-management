@@ -51,6 +51,7 @@ test('loads persisted board and submits keyboard and drag moves with final index
     </Provider>,
   )
   await screen.findByText('First')
+  await user.click(screen.getByRole('button', { name: 'Actions for First' }))
   const moveDown = screen.getByRole('button', { name: 'Move First down' })
   moveDown.focus()
   expect(moveDown).toHaveFocus()

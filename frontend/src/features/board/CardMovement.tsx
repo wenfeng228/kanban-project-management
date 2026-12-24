@@ -1,3 +1,4 @@
+import { full } from './capacity'
 import { useState } from 'react'
 import type { Board, BoardList, Card } from '../../api/contracts'
 
@@ -39,12 +40,12 @@ export default function CardMovement({ card, list, board, disabled, moveCard }: 
         <select
           id={`target-list-${card.id}`}
           className="form-select form-select-sm destination-select"
-          value={target}
+          value={destination.id}
           onChange={(event) => setTarget(Number(event.target.value))}
           disabled={disabled}
         >
           {board.lists.map((item) => (
-            <option key={item.id} value={item.id}>
+            <option disabled={item.id !== list.id && full(item)} key={item.id} value={item.id}>
               {item.name}
             </option>
           ))}
@@ -52,7 +53,7 @@ export default function CardMovement({ card, list, board, disabled, moveCard }: 
         <button
           className="btn btn-outline-dark btn-sm"
           aria-label={`Move ${card.title} to selected list`}
-          disabled={disabled}
+          disabled={disabled || (destination.id !== list.id && full(destination))}
           onClick={() => moveCard(card, destination.id, finalIndex)}
         >
           Move
