@@ -1,6 +1,8 @@
 # Kanban
 
-One owner, one board per project. Open the same board in two tabs, move a card across lists and refresh either tab. MySQL holds the order. The browser serializes writes within a tab and reloads the committed board after a mutation.
+A personal project board for keeping work in progress under control. Set a limit on a list, see how long a card has waited and find it again by title, notes or #ID. Drag cards or use the move controls with a keyboard.
+
+![Webhook delivery board with two of two slots taken in In Progress](docs/board.png)
 
 ## Quick Start
 
@@ -14,10 +16,23 @@ Open **http://127.0.0.1:3000**.
 
 Use **First-time setup** to create the single owner account on a fresh database, then sign in. `make up` generates private, ignored credentials in `.local/demo.env` once. Keep that file with the persistent MySQL volume.
 
+## The last available slot
+
+Set **In Progress → … → WIP limit** to two. Move one card in. Open another tab on the same board. Both tabs now show one free slot. Move a different card into that slot in each tab. Refresh after the second request. Only one move can commit. Neither card disappears.
+
+| Operation | Contract |
+| --- | --- |
+| Set a limit | `PUT /api/lists/{id}/limit` with `{"limit":2}`. Range 1–9,999. Lowering it below current occupancy returns HTTP 409. |
+| Remove a limit | `DELETE /api/lists/{id}/limit`. Existing cards stay in place. |
+| Create or move into a full list | HTTP 409, `WIP_LIMIT`. The transaction leaves the source and destination intact. |
+| Reorder a full list | Allowed. Only creation and a move across lists set `enteredAt`. Older cards without a recorded entry time show no age. |
+
+The [limit setter](backend/src/main/java/com/kanban/domain/ListService.java), [create and move paths](backend/src/main/java/com/kanban/domain/CardService.java) lock the same parent row before checking occupancy at READ COMMITTED. Counting first would let both transactions act on the same free slot. Filters change visibility only. Hidden cards still count and positions always refer to the full list.
+
 ## Reading a board
 
 ```mermaid
-flowchart LR
+flowchart TD
     U[React / Redux] -->|Bearer token| N[Nginx]
     N -->|/api| S[Spring Security]
     S --> A[REST controllers]
@@ -49,7 +64,9 @@ sequenceDiagram
     API->>DB: Clear entity cache and re-read membership
     alt Source changed
         API-->>UI: Conflict, no partial move
-    else Same source
+    else Different list at capacity
+        API-->>UI: 409 WIP_LIMIT
+    else Space available or reorder
         API->>DB: Reindex affected lists and commit
         API-->>UI: Updated lists
         UI->>API: GET current board
@@ -59,7 +76,7 @@ sequenceDiagram
 - [Card moves](backend/src/main/java/com/kanban/domain/CardService.java) use the same lock order in both directions. The target index refers to the list **after** removal. Dense positions simplify reads but can require rewriting a long suffix.
 - [List changes](backend/src/main/java/com/kanban/persistence/BoardListEntity.java) update only dirty columns. Otherwise an older rename can inadvertently restore an obsolete position after a concurrent reorder.
 - [Client recovery](frontend/src/test/board.test.tsx) distinguishes a confirmed write followed by a failed GET from a failed write. The stale view becomes read-only until Refresh succeeds. The browser never automatically repeats the POST. A lost response to the write itself remains ambiguous.
-- [Concurrency tests](backend/src/test/java/com/kanban/persistence/TransactionConcurrencyIT.java) exercise opposing moves, rollback, deletion, and a rename from a stale snapshot. Run `mvn -Dit.test=TransactionConcurrencyIT verify` inside `backend` with Java 21 and Docker.
+- [Concurrency tests](backend/src/test/java/com/kanban/persistence/TransactionConcurrencyIT.java) exercise the last-slot race, reordering at capacity, opposing moves, rollback, deletion, and a rename from a stale snapshot. Run `mvn -Dit.test=TransactionConcurrencyIT verify` inside `backend` with Java 21 and Docker.
 
 ## Stop
 
@@ -95,5 +112,3 @@ npm run build
 ## Scope
 
 This is a single-owner, local-first application. It is not a multi-tenant SaaS service. First-time setup is only allowed once per database. The password is at least eight characters and at most 72 UTF-8 bytes (BCrypt's limit). Public deployment would require TLS, authentication abuse controls, and an explicit secure provisioning procedure.
-
-Card mutations lock the affected lists in ID order and recheck ownership after acquiring locks. A move updates both lists transactionally. Frontend writes are serialized per board; previous reads or errors cannot overwrite a newer view or session. The repository uses CI for backend verification and frontend type checking, unit tests, and builds.
